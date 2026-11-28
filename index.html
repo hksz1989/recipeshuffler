@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Receptek">
+<meta name="theme-color" content="#2f7d5b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Receptválasztó</title>
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--accent:#2f7d5b;--accent-d:#24634a;--soft:#e3f1ea;--text:#2b2b2b;--muted:#8a857b;--border:#e3ded3;--danger:#c0392b}
+@media (prefers-color-scheme:dark){:root{--bg:#16181a;--card:#222628;--accent:#2f7d5b;--accent-d:#8fd9b8;--soft:#24372f;--text:#ecebe7;--muted:#9a9a93;--border:#34393b}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--accent);color:#fff;padding:calc(env(safe-area-inset-top,0px) + 12px) 16px 12px;display:flex;align-items:center;gap:10px}
+header .t{flex:1;min-width:0}
+header h1{font-size:20px;margin:0}
+header small{display:block;opacity:.85;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sync{background:rgba(255,255,255,.2);border:0;color:#fff;border-radius:12px;padding:9px 13px;font-size:18px}
+main{padding:14px 14px calc(92px + env(safe-area-inset-bottom,0px));max-width:640px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;margin-bottom:12px}
+.lbl{color:var(--muted);font-size:13px;margin-bottom:8px}
+.chips{display:flex;gap:8px;margin-bottom:14px}
+.chip{flex:1;border:1px solid var(--border);background:var(--bg);color:var(--text);border-radius:12px;padding:11px 0;font-size:17px;font-weight:600}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.big{width:100%;border:0;background:var(--accent);color:#fff;font-size:18px;font-weight:700;border-radius:14px;padding:15px}
+.big:active,.chip:active{transform:scale(.98)}
+.day{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:10px 10px 10px 10px;margin-bottom:10px}
+.badge{background:var(--soft);color:var(--accent-d);font-weight:700;font-size:13px;border-radius:10px;padding:14px 0;width:84px;text-align:center;flex:none}
+.dn{flex:1;min-width:0}
+.dn b{display:block;font-size:17px}
+.dn small,.sub{color:var(--muted);font-size:13px}
+.icon{border:0;background:var(--soft);border-radius:12px;font-size:20px;padding:10px 12px;flex:none}
+.empty{color:var(--muted);text-align:center;padding:28px 12px}
+.grp{font-weight:700;color:var(--accent-d);margin:18px 4px 6px}
+.item{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:6px}
+.item input{width:22px;height:22px;accent-color:var(--accent);flex:none}
+.item.done span{text-decoration:line-through;color:var(--muted)}
+.bar{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.bar .sub{flex:1}
+.sm{border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:10px;padding:9px 12px;font-size:14px}
+input.search{width:100%;border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:12px;padding:12px;font-size:16px;margin-bottom:10px}
+details{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-bottom:8px}
+summary{font-weight:600;cursor:pointer}
+details ul{margin:8px 0 0;padding-left:20px;color:var(--muted)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--border);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;border:0;background:none;color:var(--muted);padding:9px 0 7px;font-size:12px}
+nav button.on{color:var(--accent-d);font-weight:700}
+nav button span{display:block;font-size:22px}
+#toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:.95}
+</style>
+</head>
+<body>
+<header>
+  <div class="t"><h1>🍽 Receptválasztó</h1><small id="info"></small></div>
+  <button class="sync" id="syncbtn" aria-label="Szinkronizálás">⟳</button>
+</header>
+<main id="main"></main>
+<nav>
+  <button data-tab="menu"><span>🎲</span>Menü</button>
+  <button data-tab="list"><span>🛒</span>Lista</button>
+  <button data-tab="recipes"><span>📖</span>Receptek</button>
+</nav>
+<div id="toast"></div>
+<script>
+const TO_BASE = {dkg:["g",10], kg:["g",1000], dl:["ml",100], l:["ml",1000]};
+const DAYS = ["Hétfő","Kedd","Szerda","Csütörtök","Péntek","Szombat","Vasárnap"];
+let DATA = {recipes:[], categories:[]};
+let chosen = [], days = 5, tab = "menu", syncInfo = "", checked = {}, savedNames = [], rq = "", curItems = [];
+
+const LS = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fold = s => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const fmt = n => Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100);
+
+function fmtItem(t){
+  let a = t.amount, u = t.unit;
+  if (a <= 0) return t.name;
+  if (u === "g" && a >= 1000){ a /= 1000; u = "kg"; }
+  else if (u === "ml" && a >= 1000){ a /= 1000; u = "l"; }
+  return `${t.name}: ${fmt(a)} ${u}`;
+}
+
+function buildShopping(list){
+  const totals = new Map();
+  for (const r of list) for (const ing of (r.ingredients || [])){
+    let unit = ing.unit || "", amount = Number(ing.amount) || 0;
+    if (TO_BASE[unit]){ const [b, f] = TO_BASE[unit]; unit = b; amount *= f; }
+    const name = (ing.name || "").trim();
+    const key = name.toLowerCase() + "|" + unit;
+    if (!totals.has(key)) totals.set(key, {name, cat: ing.category || "🧺 Egyéb", unit, amount: 0});
+    totals.get(key).amount += amount;
+  }
+  const by = {};
+  for (const t of totals.values()) (by[t.cat] = by[t.cat] || []).push(t);
+  const order = [...(DATA.categories || [])];
+  for (const c of Object.keys(by)) if (!order.includes(c)) order.push(c);
+  return order.filter(c => by[c]).map(c => ({
+    cat: c,
+    items: by[c].sort((a, b) => fold(a.name).localeCompare(fold(b.name))).map(fmtItem)
+  }));
+}
+
+function pick(n){
+  const res = [];
+  if (!DATA.recipes.length) return res;
+  while (res.length < n){
+    const b = [...DATA.recipes];
+    for (let i = b.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; }
+    if (res.length && b.length > 1 && b[0] === res[res.length - 1]) [b[0], b[b.length - 1]] = [b[b.length - 1], b[0]];
+    res.push(...b);
+  }
+  return res.slice(0, n);
+}
+
+function saveState(){ LS.set("rv_state", {days, chosen: chosen.map(r => r.name), checked}); }
+
+function restoreChosen(){
+  const names = chosen.length ? chosen.map(r => r.name) : savedNames;
+  chosen = names.map(n => DATA.recipes.find(r => r.name === n)).filter(Boolean);
+}
+
+async function sync(){
+  try{
+    const r = await fetch("adat.json", {cache: "no-store"});
+    if (!r.ok) throw new Error("http");
+    DATA = await r.json();
+    LS.set("rv_data", DATA);
+    syncInfo = "Szinkronizálva " + new Date().toLocaleTimeString("hu-HU", {hour: "2-digit", minute: "2-digit"}) + " · " + DATA.recipes.length + " recept";
+  }catch(e){
+    const c = LS.get("rv_data", null);
+    if (c){ DATA = c; syncInfo = "Nincs kapcsolat – az utoljára mentett receptek látszanak"; }
+    else syncInfo = "Nem érem el a receptjeidet (nincs net?)";
+  }
+  restoreChosen();
+  render();
+}
+
+function toast(t){
+  const el = $("toast"); el.textContent = t; el.classList.add("show");
+  setTimeout(() => el.classList.remove("show"), 1800);
+}
+
+function copyText(t){
+  const ta = document.createElement("textarea");
+  ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, 999999);
+  let ok = false;
+  try{ ok = document.execCommand("copy"); }catch(e){}
+  ta.remove();
+  toast(ok ? "Vágólapra másolva" : "Másolás nem sikerült");
+}
+
+function viewMenu(){
+  const chips = [1,2,3,4,5,6,7].map(n => `<button class="chip ${n === days ? "on" : ""}" data-act="days" data-n="${n}">${n}</button>`).join("");
+  let h = `<section class="card"><div class="lbl">Hány napra kérsz ebédet?</div><div class="chips">${chips}</div><button class="big" data-act="rand">🎲 Randomizálás</button></section>`;
+  if (!DATA.recipes.length) h += `<p class="empty">Még nincs recept. Vedd fel őket a számítógépes appban, majd nyomd meg a ⟳ gombot.</p>`;
+  else if (!chosen.length) h += `<p class="empty">Válaszd ki a napok számát, és kattints a Randomizálásra.</p>`;
+  chosen.forEach((r, i) => {
+    h += `<div class="day"><div class="badge">${DAYS[i]}</div><div class="dn"><b>${esc(r.name)}</b><small>${(r.ingredients || []).length} hozzávaló</small></div><button class="icon" data-act="reroll" data-i="${i}" aria-label="Másik ételt kérek">🔄</button></div>`;
+  });
+  return h;
+}
+
+function viewList(){
+  if (!chosen.length) return `<p class="empty">Előbb randomizálj egy menüt, utána itt jelenik meg a bevásárlólista 🛒</p>`;
+  const groups = buildShopping(chosen);
+  curItems = [];
+  let html = "";
+  for (const g of groups){
+    html += `<div class="grp">${esc(g.cat)}</div>`;
+    for (const label of g.items){
+      const idx = curItems.push(label) - 1;
+      const on = !!checked[label];
+      html += `<label class="item ${on ? "done" : ""}"><input type="checkbox" data-idx="${idx}" ${on ? "checked" : ""}><span>${esc(label)}</span></label>`;
+    }
+  }
+  const done = curItems.filter(l => checked[l]).length;
+  return `<div class="bar"><div class="sub" id="prog">${done} / ${curItems.length} kipipálva</div><button class="sm" data-act="clear">Pipák törlése</button><button class="sm" data-act="copy">📋 Másolás</button></div>${html}`;
+}
+
+function recipeList(){
+  const q = fold(rq.trim());
+  const rs = DATA.recipes.filter(r => fold(r.name).includes(q)).sort((a, b) => fold(a.name).localeCompare(fold(b.name)));
+  if (!rs.length) return `<p class="empty">Nincs találat.</p>`;
+  return rs.map(r => `<details><summary>${esc(r.name)}</summary><ul>${(r.ingredients || []).map(i => `<li>${esc(i.name)}${i.amount ? " – " + fmt(Number(i.amount)) + " " + esc(i.unit || "") : ""}</li>`).join("")}</ul></details>`).join("");
+}
+
+function viewRecipes(){
+  return `<input class="search" id="rq" type="search" placeholder="Keresés a receptek között…" value="${esc(rq)}"><div id="rlist">${recipeList()}</div>`;
+}
+
+function render(){
+  $("info").textContent = syncInfo;
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+  $("main").innerHTML = tab === "menu" ? viewMenu() : tab === "list" ? viewList() : viewRecipes();
+}
+
+function listAsText(){
+  return buildShopping(chosen).map(g => g.cat + "\n" + g.items.map(l => "  • " + l).join("\n")).join("\n\n");
+}
+
+document.addEventListener("click", e => {
+  const nav = e.target.closest("nav button");
+  if (nav){ tab = nav.dataset.tab; render(); window.scrollTo(0, 0); return; }
+  if (e.target.closest("#syncbtn")){ sync(); return; }
+  const b = e.target.closest("[data-act]");
+  if (!b) return;
+  const act = b.dataset.act;
+  if (act === "days"){ days = +b.dataset.n; saveState(); render(); }
+  else if (act === "rand"){
+    if (!DATA.recipes.length){ toast("Nincs recept"); return; }
+    chosen = pick(days); checked = {}; saveState(); render();
+  }
+  else if (act === "reroll"){
+    const i = +b.dataset.i;
+    let others = DATA.recipes.filter(r => !chosen.includes(r));
+    if (!others.length) others = DATA.recipes.filter(r => r !== chosen[i]);
+    if (!others.length) return;
+    chosen[i] = others[Math.floor(Math.random() * others.length)];
+    checked = {}; saveState(); render();
+  }
+  else if (act === "copy"){ copyText(listAsText()); }
+  else if (act === "clear"){ checked = {}; saveState(); render(); }
+});
+
+document.addEventListener("change", e => {
+  const cb = e.target.closest("input[data-idx]");
+  if (!cb) return;
+  const label = curItems[+cb.dataset.idx];
+  if (cb.checked) checked[label] = true; else delete checked[label];
+  cb.closest(".item").classList.toggle("done", cb.checked);
+  $("prog").textContent = curItems.filter(l => checked[l]).length + " / " + curItems.length + " kipipálva";
+  saveState();
+});
+
+document.addEventListener("input", e => {
+  if (e.target.id === "rq"){ rq = e.target.value; $("rlist").innerHTML = recipeList(); }
+});
+
+document.addEventListener("visibilitychange", () => { if (!document.hidden) sync(); });
+
+(function init(){
+  const st = LS.get("rv_state", {});
+  days = st.days || 5; checked = st.checked || {}; savedNames = st.chosen || [];
+  const cached = LS.get("rv_data", null);
+  if (cached){ DATA = cached; restoreChosen(); }
+  render();
+  sync();
+  if ("serviceWorker" in navigator && location.protocol === "https:"){
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>
